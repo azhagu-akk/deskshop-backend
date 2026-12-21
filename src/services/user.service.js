@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
-import { sendEmail } from '../config/mail.js';
+import { sendEmailInBackground } from '../config/mail.js';
 import { BOOKING_STATUS } from '../constants/index.js';
 import {
   Booking,
@@ -44,7 +44,7 @@ export const updateUserProfile = async (userId, updates) => {
 
     const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
     const tpl = emailVerificationTemplate({ name: user.name, verifyUrl });
-    await sendEmail({ to: user.email, ...tpl });
+    sendEmailInBackground({ to: user.email, ...tpl });
   }
 
   if (updates.name !== undefined) user.name = updates.name;

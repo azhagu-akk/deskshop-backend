@@ -9,6 +9,9 @@ if (env.isSmtpConfigured) {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_SECURE,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: env.SMTP_USER,
       pass: env.SMTP_PASS,
@@ -44,4 +47,14 @@ export const sendEmail = async ({ to, subject, html, text }) => {
     logger.error('Failed to send email', { to, subject, message: err.message });
     return { status: 'failed', reason: err.message };
   }
+};
+
+export const sendEmailInBackground = (payload) => {
+  sendEmail(payload).catch((err) => {
+    logger.error('Background email dispatch failed', {
+      to: payload?.to,
+      subject: payload?.subject,
+      message: err?.message,
+    });
+  });
 };

@@ -38,20 +38,11 @@ export const dispatchNotification = async ({
     }
 
     const user = await User.findById(recipientId).select('email phone name preferences');
-    let emailStatus = 'skipped';
+    const shouldSendEmail =
+      Boolean(user?.email) &&
+      user?.preferences?.emailNotifications !== false &&
+      Boolean(emailSubject || emailHtml);
     let smsStatus = 'skipped';
-
-    if (user?.preferences?.emailNotifications !== false && (emailSubject || emailHtml)) {
-      const result = await sendEmail({
-        to: user.email,
-        subject: emailSubject || title,
-        text: message,
-        html:
-          emailHtml ||
-          `<div style="font-family:Inter,Arial,sans-serif;padding:20px;"><h3>${title}</h3><p>${message}</p></div>`,
-      });
-      emailStatus = result.status;
-    }
 
     if (env.isSmsEnabled && user?.preferences?.smsNotifications && user?.phone) {
       smsStatus = await sendSmsIfEnabled({ to: user.phone, message });
@@ -67,7 +58,7 @@ export const dispatchNotification = async ({
       ...(dedupeKey ? { dedupeKey } : {}),
       channels: {
         inApp: true,
-        email: emailStatus,
+        email: 'skipped',
         sms: smsStatus,
       },
     });
@@ -77,6 +68,30 @@ export const dispatchNotification = async ({
       notification,
       unreadCount,
     });
+
+    // Send email asynchronously so slow or blocked SMTP never times out API requests
+    if (shouldSendEmail) {
+      sendEmail({
+        to: user.email,
+        subject: emailSubject || title,
+        text: message,
+        html:
+          emailHtml ||
+          `<div style="font-family:Inter,Arial,sans-serif;padding:20px;"><h3>${title}</h3><p>${message}</p></div>`,
+      })
+        .then((result) => {
+          if (result?.status && result.status !== 'skipped') {
+            return Notification.updateOne(
+              { _id: notification._id },
+              { $set: { 'channels.email': result.status } }
+            );
+          }
+          return null;
+        })
+        .catch((err) => {
+          logger.warn('Background notification email update failed', { message: err.message });
+        });
+    }
 
     return notification;
   } catch (err) {

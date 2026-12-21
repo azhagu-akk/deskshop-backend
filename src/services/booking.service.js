@@ -195,8 +195,8 @@ export const createBooking = async (user, payload) => {
   emitToRoom(`user:${user._id.toString()}`, SOCKET_EVENTS.BOOKING_CREATED, eventPayload);
   emitToRoom('admin:monitor', SOCKET_EVENTS.BOOKING_CREATED, eventPayload);
 
-  // Deduplicated notifications (owner + user)
-  await Promise.all([
+  // Deduplicated notifications (owner + user + admins) — never block or fail a committed booking
+  await Promise.allSettled([
     dispatchNotification({
       recipientId: workspace.ownerId,
       type: 'booking_request',

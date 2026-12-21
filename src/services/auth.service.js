@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import { env } from '../config/env.js';
-import { sendEmail } from '../config/mail.js';
+import { sendEmailInBackground } from '../config/mail.js';
 import { ACCOUNT_STATUS, ROLES, VERIFICATION_STATUS } from '../constants/index.js';
 import { RefreshToken, SpaceOwnerProfile, User } from '../models/index.js';
 import {
@@ -53,7 +53,7 @@ const sendVerificationEmailForUser = async (user) => {
 
   const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
   const template = emailVerificationTemplate({ name: user.name, verifyUrl });
-  await sendEmail({ to: user.email, ...template });
+  sendEmailInBackground({ to: user.email, ...template });
 
   return env.isDev ? { devVerificationToken: rawToken } : {};
 };
@@ -98,7 +98,7 @@ export const registerUser = async (payload, meta = {}) => {
 
   const verifyMeta = await sendVerificationEmailForUser(user);
   const welcomeTpl = registrationWelcomeTemplate({ name: user.name, role: user.role });
-  await sendEmail({ to: user.email, ...welcomeTpl });
+  sendEmailInBackground({ to: user.email, ...welcomeTpl });
 
   const tokens = await createSessionTokens({
     user,
@@ -312,7 +312,7 @@ export const requestPasswordReset = async (email) => {
 
   const resetUrl = `${env.CLIENT_URL}/reset-password?token=${rawToken}`;
   const template = passwordResetTemplate({ name: user.name, resetUrl });
-  await sendEmail({ to: user.email, ...template });
+  sendEmailInBackground({ to: user.email, ...template });
 
   return {
     sent: true,
