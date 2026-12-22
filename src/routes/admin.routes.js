@@ -466,7 +466,7 @@ router.get(
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('ownerId', 'name email')
-        .populate('ownerProfileId', 'businessName verificationStatus')
+        .populate('ownerProfileId', 'businessName businessEmail verificationStatus')
         .populate('categoryId', 'name'),
       Workspace.countDocuments(filter),
     ]);

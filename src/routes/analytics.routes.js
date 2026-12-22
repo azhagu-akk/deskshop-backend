@@ -2,7 +2,7 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import { BOOKING_STATUS, ROLES } from '../constants/index.js';
 import { authorize, requireAuth, requireVerifiedOwner } from '../middlewares/auth.js';
-import { Availability, Booking, User, Workspace } from '../models/index.js';
+import { Availability, Booking, SpaceOwnerProfile, User, Workspace } from '../models/index.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 
@@ -156,11 +156,18 @@ router.get(
       granularity: req.query.granularity || 'day',
     });
 
-    const ownerWorkspaceIds = await Workspace.find({ ownerId: req.user._id, isDeleted: false }).distinct('_id');
+    const [ownerWorkspaceIds, ownerProfile] = await Promise.all([
+      Workspace.find({ ownerId: req.user._id, isDeleted: false }).distinct('_id'),
+      SpaceOwnerProfile.findOne({ userId: req.user._id }).select('businessName businessEmail'),
+    ]);
     const slots = await Availability.find({ workspaceId: { $in: ownerWorkspaceIds } });
     const cap = slots.reduce((sum, x) => sum + x.totalSeats, 0);
     const used = slots.reduce((sum, x) => sum + x.reservedSeats + x.blockedSeats, 0);
     analytics.summary.utilizationPercent = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+    analytics.business = {
+      businessName: ownerProfile?.businessName || '',
+      businessEmail: ownerProfile?.businessEmail || req.user.email,
+    };
 
     return sendSuccess(res, { message: 'Owner analytics retrieved.', data: analytics });
   })
