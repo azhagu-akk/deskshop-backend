@@ -522,7 +522,7 @@ router.patch(
 router.get(
   '/categories',
   asyncHandler(async (_req, res) => {
-    const categories = await WorkspaceCategory.find().sort({ name: 1 });
+    const categories = await WorkspaceCategory.find().sort({ createdAt: -1 });
     return sendSuccess(res, { message: 'Categories retrieved.', data: { categories } });
   })
 );
@@ -589,7 +589,7 @@ router.get(
     const filter = req.query.status ? { status: req.query.status } : {};
     const [inquiries, total] = await Promise.all([
       Inquiry.find(filter)
-        .sort({ updatedAt: -1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('userId', 'name email')

@@ -117,7 +117,7 @@ router.get(
 
     const [items, total] = await Promise.all([
       MeetingRequest.find(filter)
-        .sort({ meetingDate: 1, startTime: 1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('workspaceId', 'name address.city')

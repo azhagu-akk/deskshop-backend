@@ -6,7 +6,7 @@ export const listAmenities = async ({ activeOnly = true, category } = {}) => {
   const filter = {};
   if (activeOnly) filter.isActive = true;
   if (category) filter.category = category;
-  return Amenity.find(filter).sort({ category: 1, name: 1 });
+  return Amenity.find(filter).sort({ createdAt: -1 });
 };
 
 export const createAmenity = async (payload) => {

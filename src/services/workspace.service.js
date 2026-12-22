@@ -26,7 +26,7 @@ export const listPublicWorkspaces = async ({
   city,
   workspaceType,
   categoryId,
-  sort = 'relevance',
+  sort = 'newest',
 }) => {
   const approvedOwners = await getApprovedOwnerProfileIds();
   const filter = {
@@ -41,17 +41,17 @@ export const listPublicWorkspaces = async ({
   if (categoryId && isObjectId(categoryId)) filter.categoryId = categoryId;
 
   const sortMap = {
-    relevance: { popularityScore: -1, 'ratingSummary.average': -1, createdAt: -1 },
+    newest: { createdAt: -1 },
+    relevance: { createdAt: -1, popularityScore: -1, 'ratingSummary.average': -1 },
     price_asc: { 'pricing.hourlyRate': 1, 'pricing.dailyRate': 1 },
     price_desc: { 'pricing.hourlyRate': -1, 'pricing.dailyRate': -1 },
     rating_desc: { 'ratingSummary.average': -1, 'ratingSummary.count': -1 },
-    newest: { createdAt: -1 },
   };
 
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
     Workspace.find(filter)
-      .sort(sortMap[sort] || sortMap.relevance)
+      .sort(sortMap[sort] || sortMap.newest)
       .skip(skip)
       .limit(limit)
       .populate('categoryId', 'name slug icon')

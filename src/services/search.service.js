@@ -178,13 +178,14 @@ export const searchWorkspaces = async (query = {}) => {
   }
 
   const sortStageMap = {
-    relevance: { popularityScore: -1, 'ratingSummary.average': -1, createdAt: -1 },
+    newest: { createdAt: -1 },
+    relevance: { createdAt: -1, popularityScore: -1, 'ratingSummary.average': -1 },
     price_asc: { [priceField]: 1, 'ratingSummary.average': -1 },
     price_desc: { [priceField]: -1, 'ratingSummary.average': -1 },
     rating_desc: { 'ratingSummary.average': -1, 'ratingSummary.count': -1 },
     distance: { distanceMeters: 1, 'ratingSummary.average': -1 },
   };
-  pipeline.push({ $sort: sortStageMap[query.sort] || sortStageMap.relevance });
+  pipeline.push({ $sort: sortStageMap[query.sort] || sortStageMap.newest });
 
   pipeline.push({
     $facet: {

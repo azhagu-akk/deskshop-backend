@@ -130,7 +130,7 @@ export const listOptions = async ({ user, kind, activeOnly = true } = {}) => {
 
   return WorkspaceOption.find(filter)
     .populate('ownerId', 'name email')
-    .sort({ scope: 1, kind: 1, label: 1 });
+    .sort({ createdAt: -1 });
 };
 
 export const createOption = async ({ user, kind, label, value }) => {

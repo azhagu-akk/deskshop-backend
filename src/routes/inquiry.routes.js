@@ -68,7 +68,7 @@ router.get(
 
     const [items, total] = await Promise.all([
       Inquiry.find(filter)
-        .sort({ updatedAt: -1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('workspaceId', 'name address.city images')
@@ -96,7 +96,7 @@ router.get(
 
     const [items, total] = await Promise.all([
       Inquiry.find(filter)
-        .sort({ updatedAt: -1 })
+        .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
         .populate('workspaceId', 'name address.city')
