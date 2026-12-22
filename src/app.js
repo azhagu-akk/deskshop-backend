@@ -50,6 +50,8 @@ export const createApp = () => {
         database: getDatabaseStatus(),
         cloudinaryConfigured: env.isCloudinaryConfigured,
         smtpConfigured: env.isSmtpConfigured,
+        brevoConfigured: env.isBrevoConfigured,
+        emailProvider: env.emailProvider,
         smsEnabled: env.isSmsEnabled,
         uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),

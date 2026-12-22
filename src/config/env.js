@@ -52,6 +52,7 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   SMTP_USER: z.string().optional().default(''),
   SMTP_PASS: z.string().optional().default(''),
+  BREVO_API_KEY: z.string().optional().default(''),
   EMAIL_FROM: z.string().default('DeskShop <no-reply@deskshop.local>'),
 
   SMS_NOTIFICATIONS_ENABLED: z
@@ -86,7 +87,14 @@ export const env = {
   isCloudinaryConfigured: Boolean(
     data.CLOUDINARY_CLOUD_NAME && data.CLOUDINARY_API_KEY && data.CLOUDINARY_API_SECRET
   ),
+  isBrevoConfigured: Boolean(data.BREVO_API_KEY && data.BREVO_API_KEY.trim()),
   isSmtpConfigured: Boolean(data.SMTP_HOST && data.SMTP_USER && data.SMTP_PASS),
+  emailProvider:
+    data.BREVO_API_KEY && data.BREVO_API_KEY.trim()
+      ? 'brevo'
+      : data.SMTP_HOST && data.SMTP_USER && data.SMTP_PASS
+        ? 'smtp'
+        : 'none',
   isSmsEnabled: Boolean(
     data.SMS_NOTIFICATIONS_ENABLED &&
       data.TWILIO_ACCOUNT_SID &&
