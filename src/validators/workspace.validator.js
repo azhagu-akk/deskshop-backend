@@ -145,7 +145,7 @@ export const toggleAmenitySchema = {
 
 export const createWorkspaceOptionSchema = {
   body: z.object({
-    kind: z.enum(['workspace_type', 'environment_tag']),
+    kind: z.enum(['workspace_type', 'environment_tag', 'document_type']),
     label: z.string().trim().min(2, 'Label must be at least 2 characters.').max(80),
     value: z.string().trim().max(60).optional(),
   }),

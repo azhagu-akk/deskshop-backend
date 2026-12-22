@@ -221,7 +221,7 @@ router.get(
       json.liveWorkspaceCount = counts.live;
       json.documents = (json.documents || []).map((d) => ({
         ...d,
-        signedUrl: getSignedDocumentUrl(d.publicId) || null,
+        signedUrl: getSignedDocumentUrl(d.publicId, { fileName: d.fileName }) || null,
       }));
       return json;
     });

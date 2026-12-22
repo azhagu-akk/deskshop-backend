@@ -64,10 +64,18 @@ export const deleteFromCloudinary = async (publicId, { resourceType = 'image', t
   }
 };
 
-export const getSignedDocumentUrl = (publicId, { expiresInSeconds = 900 } = {}) => {
+export const getSignedDocumentUrl = (
+  publicId,
+  { fileName = '', expiresInSeconds = 900 } = {}
+) => {
   if (!publicId || !env.isCloudinaryConfigured) return null;
+  const isPdf = String(fileName || '').toLowerCase().endsWith('.pdf');
+  const extMatch = String(fileName || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  const format = isPdf ? '' : extMatch ? extMatch[1] : '';
   const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
-  return cloudinary.utils.private_download_url(publicId, '', {
+
+  return cloudinary.utils.private_download_url(publicId, format, {
+    resource_type: isPdf ? 'raw' : 'image',
     type: 'authenticated',
     expires_at: expiresAt,
     attachment: false,

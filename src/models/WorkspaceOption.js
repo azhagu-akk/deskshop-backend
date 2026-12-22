@@ -5,6 +5,7 @@ const { Schema } = mongoose;
 export const OPTION_KINDS = Object.freeze({
   WORKSPACE_TYPE: 'workspace_type',
   ENVIRONMENT_TAG: 'environment_tag',
+  DOCUMENT_TYPE: 'document_type',
 });
 
 const workspaceOptionSchema = new Schema(

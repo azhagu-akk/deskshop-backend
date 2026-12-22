@@ -12,13 +12,14 @@ import {
   getSignedDocumentUrl,
   uploadBufferToCloudinary,
 } from '../utils/cloudinaryUpload.js';
+import { notifyAllAdmins } from './notification.service.js';
 
 const formatOwnerProfile = (profile) => {
   if (!profile) return null;
   const obj = profile.toJSON();
   obj.documents = (obj.documents || []).map((doc) => ({
     ...doc,
-    signedUrl: getSignedDocumentUrl(doc.publicId) || null,
+    signedUrl: getSignedDocumentUrl(doc.publicId, { fileName: doc.fileName }) || null,
   }));
   return obj;
 };
@@ -120,6 +121,15 @@ export const uploadOwnerDocument = async (userId, docType, file) => {
   }
 
   await profile.save();
+
+  await notifyAllAdmins({
+    type: 'owner_verification',
+    title: 'Verification Document Uploaded',
+    message: `${profile.businessName} uploaded ${docType.replace('_', ' ')} (${file.originalname.slice(0, 60)}) for review.`,
+    entityType: 'owner_profile',
+    entityId: profile._id,
+  });
+
   return formatOwnerProfile(profile);
 };
 

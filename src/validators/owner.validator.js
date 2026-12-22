@@ -36,7 +36,7 @@ export const updateOwnerProfileSchema = {
 
 export const ownerDocumentBodySchema = {
   body: z.object({
-    docType: z.enum(['business_registration', 'identity_proof', 'address_proof', 'other']),
+    docType: z.string().trim().min(2).max(60),
   }),
 };
 

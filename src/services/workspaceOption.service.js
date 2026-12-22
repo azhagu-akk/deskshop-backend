@@ -31,16 +31,38 @@ const DEFAULT_LABELS = {
   private: 'Private Area',
   team_friendly: 'Team Friendly',
   executive: 'Executive',
+  business_registration: 'Business Registration',
+  identity_proof: 'Identity Proof',
+  address_proof: 'Address Proof',
+  other: 'Other Document',
 };
+
+const DEFAULT_DOCUMENT_TYPES = [
+  'business_registration',
+  'identity_proof',
+  'address_proof',
+  'other',
+];
 
 let defaultsSeeded = false;
 
 export const ensureDefaultWorkspaceOptions = async () => {
   if (defaultsSeeded) return;
   try {
-    const existingGlobalCount = await WorkspaceOption.countDocuments({ scope: 'global' });
+    const [existingGlobalCount, existingDocTypeCount] = await Promise.all([
+      WorkspaceOption.countDocuments({
+        scope: 'global',
+        kind: { $in: [OPTION_KINDS.WORKSPACE_TYPE, OPTION_KINDS.ENVIRONMENT_TAG] },
+      }),
+      WorkspaceOption.countDocuments({
+        scope: 'global',
+        kind: OPTION_KINDS.DOCUMENT_TYPE,
+      }),
+    ]);
+
+    const toInsert = [];
     if (existingGlobalCount === 0) {
-      const defaults = [
+      toInsert.push(
         ...WORKSPACE_TYPES.map((value) => ({
           kind: OPTION_KINDS.WORKSPACE_TYPE,
           value,
@@ -56,9 +78,25 @@ export const ensureDefaultWorkspaceOptions = async () => {
           scope: 'global',
           ownerId: null,
           isActive: true,
-        })),
-      ];
-      await WorkspaceOption.insertMany(defaults, { ordered: false }).catch(() => {});
+        }))
+      );
+    }
+
+    if (existingDocTypeCount === 0) {
+      toInsert.push(
+        ...DEFAULT_DOCUMENT_TYPES.map((value) => ({
+          kind: OPTION_KINDS.DOCUMENT_TYPE,
+          value,
+          label: DEFAULT_LABELS[value] || toLabel(value),
+          scope: 'global',
+          ownerId: null,
+          isActive: true,
+        }))
+      );
+    }
+
+    if (toInsert.length > 0) {
+      await WorkspaceOption.insertMany(toInsert, { ordered: false }).catch(() => {});
     }
     defaultsSeeded = true;
   } catch {

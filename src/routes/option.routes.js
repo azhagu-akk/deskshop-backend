@@ -29,6 +29,7 @@ router.get(
         options,
         workspaceTypes: options.filter((o) => o.kind === 'workspace_type'),
         environmentTags: options.filter((o) => o.kind === 'environment_tag'),
+        documentTypes: options.filter((o) => o.kind === 'document_type'),
       },
     });
   })
@@ -48,7 +49,9 @@ router.post(
       message:
         option.kind === 'workspace_type'
           ? 'Workspace type created.'
-          : 'Environment tag created.',
+          : option.kind === 'document_type'
+            ? 'Verification document type created.'
+            : 'Environment tag created.',
       data: { option },
     });
   })

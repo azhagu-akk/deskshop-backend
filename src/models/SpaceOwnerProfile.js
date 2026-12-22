@@ -7,7 +7,9 @@ const ownerDocumentSchema = new Schema(
   {
     docType: {
       type: String,
-      enum: ['business_registration', 'identity_proof', 'address_proof', 'other'],
+      trim: true,
+      lowercase: true,
+      maxlength: 60,
       required: true,
     },
     url: { type: String, required: true },
