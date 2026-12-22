@@ -137,13 +137,8 @@ export const deleteOwnerDocument = async (userId, docId) => {
   const profile = await SpaceOwnerProfile.findOne({ userId });
   if (!profile) throw notFound('Owner profile not found.');
 
-  if (
-    profile.verificationStatus === VERIFICATION_STATUS.APPROVED ||
-    profile.verificationStatus === VERIFICATION_STATUS.SUSPENDED
-  ) {
-    throw forbidden(
-      'Documents cannot be deleted while the business profile is approved or suspended.'
-    );
+  if (profile.verificationStatus === VERIFICATION_STATUS.SUSPENDED) {
+    throw forbidden('Documents cannot be deleted while the business profile is suspended.');
   }
 
   const doc = profile.documents.id(docId);

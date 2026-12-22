@@ -12,6 +12,7 @@ import {
   Availability,
   Booking,
   Inquiry,
+  MeetingRequest,
   PlatformSetting,
   RefreshToken,
   Review,
@@ -23,7 +24,7 @@ import {
 import { dispatchNotification } from '../services/notification.service.js';
 import { recalculateWorkspaceRating } from './review.routes.js';
 import { badRequest, notFound } from '../utils/AppError.js';
-import { getSignedDocumentUrl } from '../utils/cloudinaryUpload.js';
+import { deleteFromCloudinary, getSignedDocumentUrl } from '../utils/cloudinaryUpload.js';
 import { slugify } from '../utils/slug.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildPaginationMeta, sendCreated, sendSuccess } from '../utils/apiResponse.js';
@@ -230,6 +231,160 @@ router.get(
       message: 'Owners retrieved.',
       data: { owners: enriched },
       meta: buildPaginationMeta({ page, limit, total }),
+    });
+  })
+);
+
+router.get(
+  '/owners/:id/details',
+  asyncHandler(async (req, res) => {
+    const owner = await SpaceOwnerProfile.findById(req.params.id)
+      .populate('userId', 'name email phone accountStatus isEmailVerified lastLoginAt createdAt')
+      .populate('reviewedBy', 'name email');
+    if (!owner) throw notFound('Owner profile not found.');
+
+    const ownerUserId = owner.userId?._id || owner.userId;
+
+    const [workspaces, bookingAgg, recentBookings, inquiryCount, openInquiries, meetingCount, pendingMeetings] =
+      await Promise.all([
+        Workspace.find({ ownerProfileId: owner._id, isDeleted: false })
+          .sort({ createdAt: -1 })
+          .select(
+            'name slug workspaceType address.city seatingCapacity totalAreaSqFt verificationStatus isPublished pricing ratingSummary createdAt'
+          ),
+        Booking.aggregate([
+          { $match: { ownerId: ownerUserId } },
+          {
+            $group: {
+              _id: null,
+              totalBookings: { $sum: 1 },
+              pendingBookings: {
+                $sum: { $cond: [{ $eq: ['$status', BOOKING_STATUS.PENDING] }, 1, 0] },
+              },
+              confirmedBookings: {
+                $sum: { $cond: [{ $eq: ['$status', BOOKING_STATUS.CONFIRMED] }, 1, 0] },
+              },
+              completedBookings: {
+                $sum: { $cond: [{ $eq: ['$status', BOOKING_STATUS.COMPLETED] }, 1, 0] },
+              },
+              cancelledBookings: {
+                $sum: { $cond: [{ $eq: ['$status', BOOKING_STATUS.CANCELLED] }, 1, 0] },
+              },
+              rejectedBookings: {
+                $sum: { $cond: [{ $eq: ['$status', BOOKING_STATUS.REJECTED] }, 1, 0] },
+              },
+              totalRevenue: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$status', [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.COMPLETED]] },
+                    '$pricingSnapshot.totalAmount',
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+        Booking.find({ ownerId: ownerUserId })
+          .sort({ createdAt: -1 })
+          .limit(10)
+          .populate('workspaceId', 'name address.city')
+          .populate('userId', 'name email'),
+        Inquiry.countDocuments({ ownerId: ownerUserId }),
+        Inquiry.countDocuments({ ownerId: ownerUserId, status: { $in: ['open', 'in_progress'] } }),
+        MeetingRequest.countDocuments({ ownerId: ownerUserId }),
+        MeetingRequest.countDocuments({ ownerId: ownerUserId, status: 'pending' }),
+      ]);
+
+    const b = bookingAgg[0] || {
+      totalBookings: 0,
+      pendingBookings: 0,
+      confirmedBookings: 0,
+      completedBookings: 0,
+      cancelledBookings: 0,
+      rejectedBookings: 0,
+      totalRevenue: 0,
+    };
+
+    const confirmedOrCompleted = b.confirmedBookings + b.completedBookings;
+    const totalReviews = workspaces.reduce((sum, w) => sum + (w.ratingSummary?.count || 0), 0);
+    const weightedRatingSum = workspaces.reduce(
+      (sum, w) => sum + (w.ratingSummary?.average || 0) * (w.ratingSummary?.count || 0),
+      0
+    );
+
+    const ownerJson = owner.toJSON();
+    ownerJson.documents = (ownerJson.documents || []).map((d) => ({
+      ...d,
+      signedUrl: getSignedDocumentUrl(d.publicId, { fileName: d.fileName }) || null,
+    }));
+
+    return sendSuccess(res, {
+      message: 'Owner details retrieved.',
+      data: {
+        owner: ownerJson,
+        analytics: {
+          totalWorkspaces: workspaces.length,
+          approvedWorkspaces: workspaces.filter((w) => w.verificationStatus === VERIFICATION_STATUS.APPROVED).length,
+          pendingWorkspaces: workspaces.filter((w) => w.verificationStatus === VERIFICATION_STATUS.PENDING).length,
+          liveWorkspaces: workspaces.filter(
+            (w) => w.verificationStatus === VERIFICATION_STATUS.APPROVED && w.isPublished
+          ).length,
+          totalSeats: workspaces.reduce((sum, w) => sum + (w.seatingCapacity || 0), 0),
+          totalBookings: b.totalBookings,
+          pendingBookings: b.pendingBookings,
+          confirmedBookings: b.confirmedBookings,
+          completedBookings: b.completedBookings,
+          cancelledBookings: b.cancelledBookings,
+          rejectedBookings: b.rejectedBookings,
+          totalRevenue: b.totalRevenue,
+          averageBookingValue:
+            confirmedOrCompleted > 0 ? Math.round(b.totalRevenue / confirmedOrCompleted) : 0,
+          conversionRate:
+            b.totalBookings > 0 ? Math.round((confirmedOrCompleted / b.totalBookings) * 100) : 0,
+          totalInquiries: inquiryCount,
+          openInquiries,
+          totalMeetings: meetingCount,
+          pendingMeetings,
+          totalReviews,
+          averageRating: totalReviews > 0 ? Number((weightedRatingSum / totalReviews).toFixed(1)) : 0,
+          currency: 'INR',
+        },
+        workspaces,
+        recentBookings,
+      },
+    });
+  })
+);
+
+router.delete(
+  '/owners/:id/documents/:docId',
+  asyncHandler(async (req, res) => {
+    const owner = await SpaceOwnerProfile.findById(req.params.id);
+    if (!owner) throw notFound('Owner profile not found.');
+
+    const doc = owner.documents.id(req.params.docId);
+    if (!doc) throw notFound('Verification document not found.');
+
+    const fileName = doc.fileName;
+    await deleteFromCloudinary(doc.publicId, {
+      resourceType: String(fileName || '').toLowerCase().endsWith('.pdf') ? 'raw' : 'image',
+      type: 'authenticated',
+    });
+
+    doc.deleteOne();
+    await owner.save();
+
+    await writeAudit(req, {
+      action: 'OWNER_DOCUMENT_DELETED',
+      targetType: 'SpaceOwnerProfile',
+      targetId: owner._id,
+      metadata: { businessName: owner.businessName, fileName },
+    });
+
+    return sendSuccess(res, {
+      message: `Document "${fileName}" deleted.`,
+      data: { documentId: req.params.docId },
     });
   })
 );
