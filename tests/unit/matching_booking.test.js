@@ -4,6 +4,7 @@ import {
   canTransitionBooking,
   generateBookingReference,
   generateTimeSlots,
+  hasSlotEnded,
 } from '../../src/utils/booking.utils.js';
 
 describe('Phase 9 Rule-Based Smart Matching Engine', () => {
@@ -103,5 +104,15 @@ describe('Phase 10–11 Booking Utilities & State Machine', () => {
   it('generates unique formatted booking references', () => {
     const ref = generateBookingReference('2026-12-21');
     expect(ref).toMatch(/^CW-20261221-[A-F0-9]{4}$/);
+  });
+
+  it('detects ended time slots accurately using IST offset (+05:30)', () => {
+    // 2026-12-25 10:15 IST === 2026-12-25T04:45:00.000Z
+    const now = new Date('2026-12-25T04:45:00.000Z');
+    expect(hasSlotEnded('2026-12-25', '10:00', now, '+05:30')).toBe(true);
+    expect(hasSlotEnded('2026-12-25', '10:15', now, '+05:30')).toBe(true);
+    expect(hasSlotEnded('2026-12-25', '11:00', now, '+05:30')).toBe(false);
+    expect(hasSlotEnded('2026-12-24', '23:00', now, '+05:30')).toBe(true);
+    expect(hasSlotEnded('2026-12-26', '09:00', now, '+05:30')).toBe(false);
   });
 });

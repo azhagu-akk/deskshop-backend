@@ -14,6 +14,7 @@ import {
   canTransitionBooking,
   generateBookingReference,
   generateTimeSlots,
+  hasSlotEnded,
   timeToMinutes,
 } from '../utils/booking.utils.js';
 import { emitAvailabilityUpdate } from './availability.service.js';
@@ -103,8 +104,8 @@ export const createBooking = async (user, payload) => {
 
   const startAt = buildSlotDate(bookingDate, startTime);
   const endAt = buildSlotDate(bookingDate, endTime);
-  if (endAt.getTime() <= Date.now()) {
-    throw badRequest('Cannot create a booking in the past.');
+  if (hasSlotEnded(bookingDate, endTime)) {
+    throw badRequest('Cannot create a booking for a time slot that has already ended.');
   }
 
   const workspace = await Workspace.findOne({

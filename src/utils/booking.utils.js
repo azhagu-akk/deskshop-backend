@@ -13,6 +13,18 @@ export const minutesToTime = (mins = 0) => {
 
 export const buildSlotDate = (dateStr, hhmm) => new Date(`${dateStr}T${hhmm}:00.000Z`);
 
+export const DEFAULT_TZ_OFFSET = process.env.BUSINESS_TZ_OFFSET || '+05:30';
+
+export const buildZonedSlotDate = (dateStr, hhmm, tzOffset = DEFAULT_TZ_OFFSET) =>
+  new Date(`${dateStr}T${hhmm}:00${tzOffset}`);
+
+export const hasSlotEnded = (dateStr, endTime, now = new Date(), tzOffset = DEFAULT_TZ_OFFSET) => {
+  if (!dateStr || !endTime) return false;
+  const endInstant = buildZonedSlotDate(dateStr, endTime, tzOffset);
+  if (Number.isNaN(endInstant.getTime())) return false;
+  return endInstant.getTime() <= now.getTime();
+};
+
 export const generateTimeSlots = (startTime, endTime, stepMinutes = 60) => {
   const start = timeToMinutes(startTime);
   const end = timeToMinutes(endTime);

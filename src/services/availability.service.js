@@ -6,6 +6,7 @@ import {
   buildSlotDate,
   calculateBookingPrice,
   generateTimeSlots,
+  hasSlotEnded,
   timeToMinutes,
 } from '../utils/booking.utils.js';
 
@@ -51,7 +52,9 @@ export const getWorkspaceAvailabilityForDate = async (workspaceId, date) => {
     const reservedSeats = record ? record.reservedSeats : 0;
     const blockedSeats = record ? record.blockedSeats : 0;
     const isBlocked = record ? record.isBlocked : false;
-    const availableSeats = isBlocked ? 0 : Math.max(0, totalSeats - reservedSeats - blockedSeats);
+    const isEnded = hasSlotEnded(date, slot.slotEnd);
+    const availableSeats =
+      isBlocked || isEnded ? 0 : Math.max(0, totalSeats - reservedSeats - blockedSeats);
 
     return {
       _id: record?._id || null,
@@ -63,6 +66,7 @@ export const getWorkspaceAvailabilityForDate = async (workspaceId, date) => {
       blockedSeats,
       availableSeats,
       isBlocked,
+      isEnded,
       blockReason: record?.blockReason || '',
     };
   });
@@ -77,6 +81,14 @@ export const checkAvailabilityAndQuote = async ({
 }) => {
   if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
     throw badRequest('End time must be after start time.');
+  }
+
+  if (hasSlotEnded(date, endTime)) {
+    return {
+      available: false,
+      reason: 'Selected time slot has already ended. Please choose an upcoming time.',
+      quote: null,
+    };
   }
 
   const workspace = await Workspace.findOne({ _id: workspaceId, isDeleted: false });
