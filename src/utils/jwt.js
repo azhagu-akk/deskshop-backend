@@ -62,12 +62,12 @@ export const parseDurationMs = (durationStr = '7d') => {
   return value * multipliers[match[2]];
 };
 
+// Omit maxAge/expires so cw_refresh_token is strictly a session cookie
 export const getRefreshCookieOptions = () => ({
   httpOnly: true,
   secure: env.COOKIE_SECURE || env.isProd,
   sameSite: env.COOKIE_SAME_SITE,
   path: '/api/v1/auth',
-  maxAge: parseDurationMs(env.JWT_REFRESH_EXPIRES_IN),
   ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
 });
 
