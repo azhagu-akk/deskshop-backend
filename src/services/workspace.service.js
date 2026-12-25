@@ -116,12 +116,13 @@ export const createWorkspace = async (ownerUser, ownerProfile, payload) => {
     if (!category) throw badRequest('Selected workspace category is invalid or inactive.');
   }
 
-  if (payload.amenities?.length) {
+  const uniqueAmenityIds = [...new Set((payload.amenities || []).map(String))];
+  if (uniqueAmenityIds.length) {
     const validAmenities = await Amenity.countDocuments({
-      _id: { $in: payload.amenities },
+      _id: { $in: uniqueAmenityIds },
       isActive: true,
     });
-    if (validAmenities !== payload.amenities.length) {
+    if (validAmenities !== uniqueAmenityIds.length) {
       throw badRequest('One or more selected amenities are invalid or inactive.');
     }
   }
@@ -153,7 +154,7 @@ export const createWorkspace = async (ownerUser, ownerProfile, payload) => {
     totalAreaSqFt: payload.totalAreaSqFt,
     seatingCapacity: payload.seatingCapacity,
     pricing: payload.pricing,
-    amenities: payload.amenities || [],
+    amenities: uniqueAmenityIds,
     ...(payload.operatingHours ? { operatingHours: payload.operatingHours } : {}),
     slotDurationMinutes: Number(payload.slotDurationMinutes) || 60,
     bookingPolicy: payload.bookingPolicy || { instantBook: false },
@@ -188,14 +189,25 @@ export const updateWorkspace = async (id, ownerUser, updates) => {
   }
 
   if (updates.amenities) {
-    const validCount = await Amenity.countDocuments({
-      _id: { $in: updates.amenities },
-      isActive: true,
-    });
-    if (validCount !== updates.amenities.length) {
-      throw badRequest('One or more selected amenities are invalid.');
+    const uniqueAmenityIds = [...new Set(updates.amenities.map(String))];
+    const existingIds = new Set((workspace.amenities || []).map((amenityId) => amenityId.toString()));
+    const addedIds = uniqueAmenityIds.filter((amenityId) => !existingIds.has(amenityId));
+
+    // Only newly added amenities must be active; keep already-attached ones editable
+    if (addedIds.length > 0) {
+      const validAddedCount = await Amenity.countDocuments({
+        _id: { $in: addedIds },
+        isActive: true,
+      });
+      if (validAddedCount !== addedIds.length) {
+        throw badRequest('One or more newly selected amenities are invalid or inactive.');
+      }
     }
-    workspace.amenities = updates.amenities;
+
+    const validExistingIds = await Amenity.find({
+      _id: { $in: uniqueAmenityIds },
+    }).distinct('_id');
+    workspace.amenities = validExistingIds;
   }
 
   const directFields = [
